@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meu Plano de 90 Dias · Guia do CLT 2027</title>
+<meta name="claude:search" content="Planejador financeiro de 90 dias para trabalhadores CLT. O usuário informa o e-mail da compra, recebe um código por e-mail, informa renda, gastos e meta, e recebe um diagnóstico de possíveis excessos e um calendário de 12 semanas. Visual escuro e tecnológico. Também chamado de planejador de orçamento ou plano de economia.">
+<style>
+:root{--bg:#0a1222;--card:#101e3a;--line:#1f3560;--tx:#e8eefb;--mu:#9fb2d1;--cy:#00c2ff;--am:#f5a524;--gr:#19e3b1}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+main{max-width:760px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(60px + env(safe-area-inset-bottom,0px))}
+h1{font-size:24px;margin:.2em 0}h2{font-size:17px;color:var(--cy);margin:1.4em 0 .5em}
+.k{font:700 11px monospace;color:var(--cy);letter-spacing:.08em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0}
+label{display:block;font-size:13px;color:var(--mu);margin:10px 0 3px}
+input{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0b1730;color:var(--tx);font-size:15px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:520px){.g{grid-template-columns:1fr}}
+button{background:var(--cy);color:#04101f;border:0;border-radius:8px;padding:12px 18px;font-weight:700;font-size:15px;cursor:pointer;margin-top:14px}
+button.s{background:transparent;color:var(--cy);border:1px solid var(--cy)}
+.al{border-left:4px solid var(--am);background:#2a2110;padding:10px 12px;border-radius:6px;margin:8px 0;font-size:14px}
+.ok{border-color:var(--gr);background:#0c2a24}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mu);font-size:12px}.n{font:700 24px monospace;color:var(--cy)}
+.sm{font-size:12px;color:var(--mu)}#err{color:#ff7b7b;min-height:1.3em;font-size:14px}
+.hide{display:none}
+@media print{body{background:#fff;color:#000}.card,.al{background:#fff;border-color:#999}.np{display:none}h2,.n{color:#000}}
+</style></head><body><main>
+
+<section id="gate">
+  <div class="k">GUIA DO CLT 2027</div><h1>Meu Plano de 90 Dias</h1>
+  <p class="sm">Ferramenta exclusiva para quem adquiriu o e-book. Use o mesmo e-mail da compra.</p>
+  <div class="card">
+    <div id="s1"><label for="email">E-mail da compra</label>
+    <input id="email" type="email" placeholder="seu@email.com" autocomplete="email">
+    <button id="send">Enviar código</button></div>
+    <div id="s2" class="hide"><p class="sm" id="sent"></p>
+    <label for="code">Código de 6 dígitos</label>
+    <input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+    <button id="go">Entrar</button> <button class="s" id="back">Trocar e-mail</button></div>
+    <div id="err"></div>
+    <p class="sm">O acesso vale para um único aparelho. Se trocar de celular ou computador, fale com o suporte para liberar.</p>
+  </div>
+</section>
+
+<section id="app" class="hide">
+  <div class="k">GUIA DO CLT 2027</div><h1>Meu Plano de 90 Dias</h1>
+  <p class="sm">Seus dados ficam apenas neste aparelho e não são enviados a nenhum servidor.</p>
+  <div class="card np">
+    <h2 style="margin-top:0">1 · Sua renda</h2>
+    <div class="g"><div><label>Salário líquido mensal (R$)</label><input id="renda" type="number" min="0" inputmode="decimal"></div>
+    <div><label>Dia em que o salário cai</label><input id="dia" type="number" min="1" max="31" value="5"></div></div>
+    <h2>2 · Seus gastos por mês (R$)</h2><div class="g" id="cats"></div>
+    <h2>3 · Sua meta</h2>
+    <div class="g"><div><label>Quanto quer juntar em 90 dias (R$) — reserva ou dívida</label><input id="meta" type="number" min="0" inputmode="decimal"></div></div>
+    <button id="calc">Gerar meu plano</button> <button class="s" id="clr">Limpar dados</button>
+  </div>
+  <div id="out"></div>
+  <p class="sm">Ferramenta educativa, com valores de referência gerais. Não é recomendação financeira individual e não garante resultado. “Possível excesso” indica onde olhar com atenção; só você sabe o que é necessário na sua vida.</p>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script>
+const API = ""; // URL do seu Worker, ex.: https://guia-clt.seuusuario.workers.dev (vazio = modo teste: qualquer e-mail, código DEMO)
+const $ = s => document.querySelector(s);
+const ls = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let dev = ls.get("dev");
+if(!dev){dev = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)+Date.now()); ls.set("dev",dev);}
+
+const post=async(p,b)=>{try{const r=await fetch(API+p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return r.status}catch(e){return 0}};
+function show(){ $("#gate").classList.add("hide"); $("#app").classList.remove("hide"); load(); }
+let email="";
+$("#send").onclick=async()=>{
+  email=$("#email").value.trim().toLowerCase();
+  if(!/^\S+@\S+\.\S+$/.test(email)){$("#err").textContent="Digite um e-mail válido.";return}
+  $("#err").textContent="Enviando…";
+  if(API) await post("/request-code",{email});
+  $("#s1").classList.add("hide");$("#s2").classList.remove("hide");$("#err").textContent="";
+  $("#sent").textContent=API?"Se este e-mail tiver uma compra do guia, enviamos um código de 6 dígitos para "+email+". Confira também a caixa de spam.":"Modo teste: digite DEMO como código.";
+};
+$("#back").onclick=()=>{$("#s2").classList.add("hide");$("#s1").classList.remove("hide");$("#err").textContent=""};
+$("#go").onclick=async()=>{
+  const c=$("#code").value.trim(); if(!c)return; $("#err").textContent="Verificando…";
+  const st=API?await post("/verify",{email,code:c,device:dev}):(c.toUpperCase()==="DEMO"?200:401);
+  if(st===200){ls.set("email",email);show()}
+  else $("#err").textContent=st===403?"Este e-mail já está ativo em outro aparelho. Fale com o suporte.":st===429?"Muitas tentativas. Volte e peça um novo código.":st===401?"Código incorreto ou expirado.":"Não foi possível verificar agora. Tente novamente.";
+};
+(async()=>{const e=ls.get("email"); if(e&&(!API||await post("/check",{email:e,device:dev})===200)){email=e;show()}})();
+
+const CATS = [ // id, rótulo, tipo, referência (% da renda) para itens flexíveis
+ ["moradia","Moradia (aluguel, condomínio, contas)","e"],["alimentacao","Alimentação em casa","e"],["transporte","Transporte","e"],["saude","Saúde e farmácia","e"],
+ ["parcelas","Parcelas de dívidas e cartão","d"],
+ ["assin","Assinaturas (streaming, apps)","f",2],["delivery","Delivery e restaurantes","f",5],["lazer","Lazer e saídas","f",6],["compras","Compras e roupas","f",5],["outros","Outros","f",4]];
+$("#cats").innerHTML = CATS.map(c=>`<div><label>${c[1]}</label><input data-id="${c[0]}" type="number" min="0" inputmode="decimal"></div>`).join("");
+const R = v => "R$ " + v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const ACOES = ["Reúna holerite, extratos e faturas do último mês.","Liste todas as dívidas (valor, juros, parcela). Consulte o Registrato do Banco Central.","Cancele assinaturas que você não usa.","Defina um teto semanal para delivery e lazer.","Negocie a dívida de juros mais altos, pedindo o custo efetivo total.","Automatize a transferência semanal para a reserva.","Revise contratos: internet, celular, seguros e planos.","Confira o holerite e a nova jornada (Capítulos 1 e 2 do guia).","Revise o plano e ajuste os tetos de gasto.","Avalie o progresso da reserva e da dívida.","Planeje gastos futuros: parcelas, datas especiais, IPVA, escola.","Faça o balanço dos 90 dias e defina a próxima meta."];
+
+function val(id){return Math.max(0, parseFloat(document.querySelector(`[data-id="${id}"]`)?.value)||0)}
+function save(){const d={renda:$("#renda").value,dia:$("#dia").value,meta:$("#meta").value,c:{}};CATS.forEach(c=>d.c[c[0]]=val(c[0])||"");ls.set("plano",JSON.stringify(d))}
+function load(){try{const d=JSON.parse(ls.get("plano")||"null");if(!d)return;$("#renda").value=d.renda;$("#dia").value=d.dia;$("#meta").value=d.meta;CATS.forEach(c=>document.querySelector(`[data-id="${c[0]}"]`).value=d.c[c[0]]);}catch(e){}}
+
+function pdf(){
+  if(!window.jspdf){window.print();return}
+  const d=new window.jspdf.jsPDF({unit:"mm",format:"a4"}); let y=18;
+  const chk=n=>{if(y+n>278){d.addPage();y=18}};
+  d.setFont("helvetica","bold");d.setFontSize(17);d.text("Meu Plano de 90 Dias",14,y);
+  d.setFont("helvetica","normal");d.setFontSize(9);d.text("Guia do CLT 2027 · gerado em "+new Date().toLocaleDateString("pt-BR"),14,y+6);y+=16;
+  const ns=[...document.querySelectorAll("#out .n")].map(e=>e.textContent);
+  d.setFontSize(11);d.text("Sobra mensal hoje: "+(ns[0]||""),14,y);d.text("Possível economia cortando excessos: "+(ns[1]||""),14,y+6);y+=14;
+  d.setFontSize(9);
+  document.querySelectorAll("#out .al").forEach(a=>{const t=d.splitTextToSize("- "+a.textContent,182);chk(t.length*4.5+3);d.text(t,14,y);y+=t.length*4.5+3});
+  [["#t1","Onde olhar com atenção"],["#t2","Calendário de 12 semanas"]].forEach(([id,tt])=>{
+    if(!document.querySelector(id))return; chk(30);
+    d.setFont("helvetica","bold");d.setFontSize(12);d.text(tt,14,y+4);
+    d.autoTable({html:id,startY:y+7,styles:{fontSize:8.5},headStyles:{fillColor:[10,18,34]},margin:{left:14,right:14}});
+    y=d.lastAutoTable.finalY+8});
+  chk(12);d.setFont("helvetica","normal");d.setFontSize(7.5);
+  d.text(d.splitTextToSize("Ferramenta educativa, com valores de referência gerais. Não é recomendação financeira individual e não garante resultado.",182),14,y);
+  d.save("meu-plano-90-dias.pdf");
+}
+
+$("#clr").onclick=()=>{ls.del("plano");document.querySelectorAll("input[type=number]").forEach(i=>i.value="");$("#out").innerHTML=""};
+$("#calc").onclick=()=>{
+  const renda=parseFloat($("#renda").value)||0; if(renda<=0){$("#out").innerHTML='<div class="al">Informe o salário líquido mensal.</div>';return}
+  save();
+  const meta=parseFloat($("#meta").value)||0;
+  let total=0,ess=0,flags=[],corte=0;
+  CATS.forEach(c=>{const v=val(c[0]);total+=v;if(c[2]==="e")ess+=v;
+    if(c[2]==="f"){const ref=renda*c[3]/100;if(v>ref){const ex=v-ref;corte+=ex;flags.push([c[1],v,ref,ex])}}});
+  const sobra=renda-total, parc=val("parcelas");
+  const cap=Math.max(0,sobra)+corte;           // capacidade mensal de poupar (com cortes)
+  const capSem=cap*12/52, wk=meta>0?Math.min(meta/12,capSem):capSem;
+  let h=`<h2>Seu diagnóstico</h2><div class="card"><div class="g">
+   <div><div class="sm">Sobra mensal hoje</div><div class="n">${R(sobra)}</div></div>
+   <div><div class="sm">Possível economia cortando excessos</div><div class="n">${R(corte)}</div></div></div></div>`;
+  if(sobra<0)h+=`<div class="al">Seus gastos superam a renda em ${R(-sobra)} por mês. Comece pelo capítulo 4 do guia (método R.O.T.A.) antes de definir metas de reserva.</div>`;
+  if(ess>renda*0.55)h+=`<div class="al">Gastos essenciais em ${(ess/renda*100).toFixed(0)}% da renda (referência: até ~55%). Vale revisar contratos de moradia, transporte e contas.</div>`;
+  if(parc>renda*0.30)h+=`<div class="al">Parcelas de dívidas em ${(parc/renda*100).toFixed(0)}% da renda (referência: até ~30%). Priorize negociar as de juros mais altos.</div>`;
+  if(flags.length){h+=`<h2>Onde olhar com atenção</h2><div class="card"><table id="t1"><tr><th>Categoria</th><th>Você gasta</th><th>Referência</th><th>Possível excesso</th></tr>`+
+    flags.map(f=>`<tr><td>${f[0]}</td><td>${R(f[1])}</td><td>${R(f[2])}</td><td>${R(f[3])}</td></tr>`).join("")+`</table><p class="sm">Referências gerais (% da sua renda). Corte só o que não faz falta para você.</p></div>`}
+  else if(sobra>=0)h+=`<div class="al ok">Nenhum gasto flexível acima das referências. Bom sinal!</div>`;
+  if(meta>0&&wk*12<meta)h+=`<div class="al">Com o seu orçamento, dá para juntar cerca de ${R(wk*12)} em 12 semanas, abaixo da meta de ${R(meta)}. Considere ampliar o prazo ou reduzir a meta.</div>`;
+  const start=new Date();const dia=parseInt($("#dia").value)||5;
+  h+=`<h2>Seu calendário de 12 semanas</h2><div class="card"><table id="t2"><tr><th>Semana</th><th>O que fazer</th><th>Guardar</th></tr>`;
+  for(let i=0;i<12;i++){const a=new Date(start.getTime()+i*7*864e5),b=new Date(a.getTime()+6*864e5);
+    const f=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+    const pay=(()=>{for(let d=new Date(a);d<=b;d=new Date(d.getTime()+864e5))if(d.getDate()===dia)return" · dia do salário";return""})();
+    h+=`<tr><td>${i+1}<br><span class="sm">${f(a)}–${f(b)}</span></td><td>${ACOES[i]}${pay}</td><td>${R(wk)}</td></tr>`}
+  h+=`</table></div><button class="np" id="pdf">Baixar meu plano em PDF</button> <button class="np s" onclick="window.print()">Imprimir</button>`;
+  $("#out").innerHTML=h; $("#pdf").onclick=pdf;
+};
+</script></main></body></html>
